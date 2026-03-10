@@ -1,0 +1,86 @@
+version: '3.8'
+
+services:
+  # LiveKit Server (for local development)
+  livekit-server:
+    image: livekit/livekit-server:latest
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - ./livekit.yaml:/livekit.yaml
+    command: --config /livekit.yaml
+    networks:
+      - livekit-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7880/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Loan Reminder Voice Agent
+  voice-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      # LiveKit Configuration
+      - LIVEKIT_URL=ws://livekit-server:7880
+      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
+      
+      # STT Service (choose one)
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # - GOOGLE_APPLICATION_CREDENTIALS=${GOOGLE_APPLICATION_CREDENTIALS}
+      # - AZURE_SPEECH_KEY=${AZURE_SPEECH_KEY}
+      # - AZURE_SPEECH_REGION=${AZURE_SPEECH_REGION}
+      
+      # LLM Service (choose one)
+      # - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      # - AZURE_OPENAI_API_KEY=${AZURE_OPENAI_API_KEY}
+      # - AZURE_OPENAI_ENDPOINT=${AZURE_OPENAI_ENDPOINT}
+      
+      # TTS Service (choose one)
+      # - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY}
+      
+      # Development Configuration
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - DEBUG_MODE=${DEBUG_MODE:-false}
+    volumes:
+      # Mount .env file if it exists
+      - ./.env:/app/.env:ro
+      # Mount Google credentials if using Google services
+      # - ./path/to/google-credentials.json:/app/google-credentials.json:ro
+    depends_on:
+      livekit-server:
+        condition: service_healthy
+    networks:
+      - livekit-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis (optional, for session persistence in production)
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - livekit-network
+    restart: unless-stopped
+    profiles:
+      - production
+
+networks:
+  livekit-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+    driver: local

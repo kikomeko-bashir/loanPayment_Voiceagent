@@ -1,0 +1,63 @@
+# LiveKit Server Configuration
+port: 7880
+bind_addresses:
+  - ""
+
+# API Keys (will be overridden by environment variables)
+keys:
+  devkey: devsecret
+
+# Room settings
+room:
+  auto_create: true
+  max_participants: 10
+  empty_timeout: 300s
+  departure_timeout: 20s
+
+# Audio settings optimized for voice agents
+audio:
+  # Enable audio processing
+  enabled: true
+  # Optimize for speech
+  update_interval: 100ms
+
+# WebRTC settings
+webrtc:
+  # ICE configuration
+  ice_servers:
+    - urls:
+        - "stun:stun.l.google.com:19302"
+  
+  # Use TCP for more reliable connections
+  tcp_port: 7881
+  
+  # Port range for UDP
+  port_range_start: 50000
+  port_range_end: 60000
+
+# Logging
+log_level: info
+log_file: /tmp/livekit.log
+
+# Development settings
+development: true
+
+# Turn server (optional, for NAT traversal)
+# turn:
+#   enabled: false
+#   domain: ""
+#   cert_file: ""
+#   key_file: ""
+
+# Redis (for clustering, optional)
+# redis:
+#   address: "redis:6379"
+#   username: ""
+#   password: ""
+#   db: 0
+
+# Webhook (for production monitoring)
+# webhook:
+#   api_key: "your-webhook-api-key"
+#   urls:
+#     - "https://your-webhook-endpoint.com/livekit"

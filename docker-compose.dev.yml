@@ -1,0 +1,87 @@
+# Development Docker Compose Configuration
+# Use this for local development with hot reloading and debugging
+
+version: '3.8'
+
+services:
+  # LiveKit Server (for local development)
+  livekit-server:
+    image: livekit/livekit-server:latest
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - ./livekit.yaml:/livekit.yaml
+    command: --config /livekit.yaml --dev
+    networks:
+      - livekit-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7880/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Voice Agent (Development Mode)
+  voice-agent-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    environment:
+      # LiveKit Configuration
+      - LIVEKIT_URL=ws://livekit-server:7880
+      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-devkey}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-devsecret}
+      
+      # Development Configuration
+      - LOG_LEVEL=DEBUG
+      - DEBUG_MODE=true
+      - PYTHONPATH=/app
+      
+      # API Keys (from .env file)
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY}
+      - AZURE_SPEECH_KEY=${AZURE_SPEECH_KEY}
+      - AZURE_SPEECH_REGION=${AZURE_SPEECH_REGION}
+      - AZURE_OPENAI_API_KEY=${AZURE_OPENAI_API_KEY}
+      - AZURE_OPENAI_ENDPOINT=${AZURE_OPENAI_ENDPOINT}
+    volumes:
+      # Mount source code for hot reloading
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./tests:/app/tests
+      - ./.env:/app/.env:ro
+    ports:
+      - "8080:8080"  # For debugging/health checks
+    depends_on:
+      livekit-server:
+        condition: service_healthy
+    networks:
+      - livekit-network
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+
+  # Test Runner (for running tests in container)
+  test-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    environment:
+      - PYTHONPATH=/app
+      - LOG_LEVEL=WARNING
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./tests:/app/tests
+      - ./.env:/app/.env:ro
+    command: python -m pytest tests/ -v --tb=short
+    networks:
+      - livekit-network
+    profiles:
+      - testing
+
+networks:
+  livekit-network:
+    driver: bridge
