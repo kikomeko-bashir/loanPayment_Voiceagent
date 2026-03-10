@@ -207,6 +207,7 @@ azure-credentials.json
 # LiveKit logs
 livekit.log
 *.livekit.log
+.kiro/
 
 # Audio files (temporary recordings, test files)
 *.wav
